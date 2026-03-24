@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋 AI 对战</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            font-size: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .config-section {
+            background: rgba(255,255,255,0.15);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .config-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .config-header h2 {
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .ai-toggles {
+            display: flex;
+            gap: 30px;
+        }
+
+        .ai-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+        }
+
+        .ai-toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-piece {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .toggle-piece.black {
+            background: #1a1a1a;
+        }
+
+        .toggle-piece.white {
+            background: white;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #27ae60;
+        }
+
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+        }
+
+        .ai-status {
+            font-size: 0.85rem;
+            padding: 3px 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+
+        .ai-mode {
+            font-size: 0.8rem;
+            color: #ffd700;
+            margin-left: 5px;
+        }
+
+        .llm-config-row {
+            display: flex;
+            gap: 20px;
+        }
+
+        .llm-config-box {
+            flex: 1;
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .llm-config-box h3 {
+            color: white;
+            margin-bottom: 12px;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .llm-config-box h3 .piece-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .llm-config-box h3 .piece-dot.black {
+            background: #1a1a1a;
+        }
+
+        .llm-config-box h3 .piece-dot.white {
+            background: white;
+        }
+
+        .llm-form-group {
+            margin-bottom: 10px;
+            text-align: left;
+        }
+
+        .llm-form-group label {
+            display: block;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+
+        .llm-form-group input,
+        .llm-form-group select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            background: rgba(255,255,255,0.9);
+            font-size: 0.85rem;
+        }
+
+        .llm-form-group input:focus,
+        .llm-form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .llm-mode-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .llm-mode-toggle label {
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        .game-area {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .thinking-panel {
+            width: 280px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 500px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .thinking-panel.black {
+            border: 2px solid rgba(0,0,0,0.4);
+        }
+
+        .thinking-panel.white {
+            border: 2px solid rgba(255,255,255,0.3);
+        }
+
+        .thinking-panel-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .thinking-panel-header .piece-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .thinking-panel-header.black .piece-dot {
+            background: #1a1a1a;
+        }
+
+        .thinking-panel-header.white .piece-dot {
+            background: white;
+        }
+
+        .thinking-panel-header h3 {
+            color: white;
+            font-size: 1rem;
+        }
+
+        .thinking-status {
+            margin-left: auto;
+            font-size: 0.8rem;
+            padding: 3px 8px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+            color: #ffd700;
+        }
+
+        .thinking-status.waiting {
+            color: rgba(255,255,255,0.6);
+        }
+
+        .thinking-status.done {
+            color: #27ae60;
+        }
+
+        .thinking-content {
+            flex: 1;
+            min-height: 200px;
+            max-height: 350px;
+            overflow-y: auto;
+            color: rgba(255,255,255,0.9);
+            font-size: 0.85rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: rgba(0,0,0,0.2);
+            border-radius: 5px;
+            padding: 10px;
+        }
+
+        .thinking-content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .thinking-content::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 3px;
+        }
+
+        .thinking-section {
+            margin-bottom: 12px;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .thinking-label {
+            font-size: 0.8rem;
+            color: #90EE90;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .thinking-content {
+            flex: 1;
+            min-height: 100px;
+            max-height: 200px;
+            overflow-y: auto;
+            color: rgba(255,255,255,0.9);
+            font-size: 0.85rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: rgba(0,0,0,0.2);
+            border-radius: 5px;
+            padding: 10px;
+        }
+
+        .thinking-content.thinking {
+            animation: thinkingPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes thinkingPulse {
+            0%, 100% { background: rgba(0,0,0,0.2); }
+            50% { background: rgba(0,0,0,0.35); }
+        }
+
+        .final-move-box {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 5px;
+            text-align: center;
+            border: 2px solid #ffd700;
+        }
+
+        .final-move-box .move-label {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 5px;
+        }
+
+        .final-move-box .move-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .move-history-box {
+            margin-top: 12px;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 5px;
+        }
+
+        .move-history-box .move-label {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 5px;
+        }
+
+        .move-history {
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.8);
+            max-height: 80px;
+            overflow-y: auto;
+            line-height: 1.5;
+        }
+
+        .move-history .step {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 3px;
+        }
+
+        .move-history .step-num {
+            color: #90EE90;
+            font-weight: bold;
+            min-width: 50px;
+        }
+
+        .move-history .step-coord {
+            color: #ffd700;
+        }
+
+        .retry-box {
+            margin-top: 12px;
+            text-align: center;
+        }
+
+        .btn-retry {
+            padding: 8px 16px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .btn-retry:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        .board-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-status {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 12px 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            color: white;
+        }
+
+        .current-turn {
+            font-size: 1.1rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .current-turn .piece-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .current-turn .piece-dot.black {
+            background: #1a1a1a;
+        }
+
+        .current-turn .piece-dot.white {
+            background: white;
+        }
+
+        .turn-action {
+            padding: 6px 12px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+
+        .turn-action.waiting {
+            background: rgba(255,193,7,0.3);
+            color: #ffd700;
+        }
+
+        .turn-action.playing {
+            background: rgba(39,174,96,0.3);
+            color: #27ae60;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(15, 35px);
+            grid-template-rows: repeat(15, 35px);
+            background: #DEB887;
+            border: 2px solid #8B4513;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .cell {
+            width: 35px;
+            height: 35px;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cell::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 1px;
+            top: 50%;
+            background: #8B4513;
+        }
+
+        .cell::after {
+            content: '';
+            position: absolute;
+            width: 1px;
+            height: 100%;
+            left: 50%;
+            background: #8B4513;
+        }
+
+        .cell:first-child::before {
+            width: 50%;
+            left: 50%;
+        }
+
+        .cell:first-child::after {
+            height: 50%;
+            top: 50%;
+        }
+
+        .cell:nth-child(15)::before {
+            width: 50%;
+            right: 50%;
+            left: auto;
+        }
+
+        .cell:nth-child(n+226):nth-child(-n+240):first-child::before,
+        .cell:nth-child(15n+15)::after {
+            height: 50%;
+            bottom: 50%;
+            top: auto;
+        }
+
+        .cell:hover {
+            background: rgba(0,0,0,0.1);
+        }
+
+        .cell.disabled {
+            cursor: not-allowed;
+        }
+
+        .cell.disabled:hover {
+            background: transparent;
+        }
+
+        .piece {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            position: relative;
+            z-index: 1;
+            animation: pieceAppear 0.3s ease;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        @keyframes pieceAppear {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .piece.black {
+            background: radial-gradient(circle at 30% 30%, #4a4a4a, #1a1a1a);
+        }
+
+        .piece.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff, #d0d0d0);
+            border: 1px solid #ccc;
+        }
+
+        .piece.winning {
+            animation: winPulse 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes winPulse {
+            from {
+                transform: scale(1);
+                box-shadow: 0 0 10px #ffd700;
+            }
+            to {
+                transform: scale(1.1);
+                box-shadow: 0 0 25px #ffd700;
+            }
+        }
+
+        .star-marker {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background: #8B4513;
+            border-radius: 50%;
+            z-index: 0;
+        }
+
+        .game-controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .btn-start {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-start.running {
+            background: #e74c3c;
+        }
+
+        .btn-start.running:hover {
+            background: #c0392b;
+        }
+
+        .btn-restart {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-undo {
+            background: #f39c12;
+            color: white;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            animation: modalIn 0.3s ease;
+        }
+
+        @keyframes modalIn {
+            from {
+                transform: scale(0.5);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal .winner-info {
+            font-size: 1.2rem;
+            margin-bottom: 25px;
+            color: #666;
+        }
+
+        .modal .btn {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            background: #667eea;
+            color: white;
+        }
+
+        .suggestion {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: rgba(231, 76, 60, 0.8);
+            border-radius: 50%;
+            z-index: 2;
+            animation: suggestionPulse 1.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes suggestionPulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+            50% {
+                transform: scale(1.3);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .game-area {
+                flex-direction: column;
+                align-items: center;
+            }
+            .thinking-panel {
+                width: 100%;
+                max-width: 525px;
+            }
+            .llm-config-row {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>五子棋 AI 对战</h1>
+
+        <div class="config-section">
+            <div class="config-header">
+                <h2>🤖 AI 配置</h2>
+                <div class="ai-toggles">
+                    <div class="ai-toggle">
+                        <div class="ai-toggle-label">
+                            <div class="toggle-piece black"></div>
+                            <span>黑方:</span>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="aiBlack" checked onchange="toggleAI('black')">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="ai-status" id="aiBlackStatus">AI</span>
+                        <span class="ai-mode" id="aiBlackMode">(LLM)</span>
+                    </div>
+                    <div class="ai-toggle">
+                        <div class="ai-toggle-label">
+                            <div class="toggle-piece white"></div>
+                            <span>白方:</span>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="aiWhite" checked onchange="toggleAI('white')">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span class="ai-status" id="aiWhiteStatus">AI</span>
+                        <span class="ai-mode" id="aiWhiteMode">(LLM)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="llm-config-row">
+                <div class="llm-config-box">
+                    <h3><span class="piece-dot black"></span>黑方 AI 配置</h3>
+                    <div class="llm-mode-toggle">
+                        <label>使用LLM:</label>
+                        <label class="toggle-switch" style="width: 40px; height: 22px;">
+                            <input type="checkbox" id="llmBlackEnabled" checked onchange="toggleLLMMode('black')">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="llm-form-group">
+                        <label>API 地址</label>
+                        <input type="text" id="llmBlackApi" value="https://api.minimaxi.com">
+                    </div>
+                    <div class="llm-form-group">
+                        <label>API Key</label>
+                        <input type="password" id="llmBlackKey" value="">
+                    </div>
+                    <div class="llm-form-group">
+                        <label>模型</label>
+                        <input type="text" id="llmBlackModel" value="MiniMax-M2.7">
+                    </div>
+                </div>
+                <div class="llm-config-box">
+                    <h3><span class="piece-dot white"></span>白方 AI 配置</h3>
+                    <div class="llm-mode-toggle">
+                        <label>使用LLM:</label>
+                        <label class="toggle-switch" style="width: 40px; height: 22px;">
+                            <input type="checkbox" id="llmWhiteEnabled" checked onchange="toggleLLMMode('white')">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="llm-form-group">
+                        <label>API 地址</label>
+                        <input type="text" id="llmWhiteApi" value="https://api.minimaxi.com">
+                    </div>
+                    <div class="llm-form-group">
+                        <label>API Key</label>
+                        <input type="password" id="llmWhiteKey" value="">
+                    </div>
+                    <div class="llm-form-group">
+                        <label>模型</label>
+                        <input type="text" id="llmWhiteModel" value="MiniMax-M2.7">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-area">
+            <div class="thinking-panel black">
+                <div class="thinking-panel-header black">
+                    <div class="piece-dot"></div>
+                    <h3>黑方</h3>
+                    <span class="thinking-status waiting" id="blackStatus">等待中</span>
+                </div>
+                <div class="thinking-section" id="blackThinkingSection" style="display: none;">
+                    <div class="thinking-label">🤔 中文思考：</div>
+                    <div class="thinking-content" id="blackThinkingContent"></div>
+                </div>
+                <div class="final-move-box" id="blackMoveBox">
+                    <div class="move-label">📍 当前落子</div>
+                    <div class="move-value" id="blackMoveValue">-</div>
+                </div>
+                <div class="move-history-box" id="blackHistoryBox">
+                    <div class="move-label">📝 历史落子</div>
+                    <div class="move-history" id="blackMoveHistory">-</div>
+                </div>
+                <div class="retry-box" id="blackRetryBox" style="display: none;">
+                    <button class="btn btn-retry" onclick="retryLastMove('black')">🔄 重新思考</button>
+                </div>
+            </div>
+
+            <div class="board-container">
+                <div class="game-status">
+                    <div class="current-turn">
+                        <span id="currentPlayer">黑方</span>
+                        <span class="piece-dot black" id="playerIndicator"></span>
+                    </div>
+                    <span class="turn-action waiting" id="turnAction">点击"开始下棋"</span>
+                </div>
+                <div class="board" id="board"></div>
+                <div class="game-controls">
+                    <button class="btn btn-start" id="startBtn" onclick="toggleGame()">开始下棋</button>
+                    <button class="btn btn-undo" onclick="undoMove()">悔棋</button>
+                    <button class="btn btn-restart" onclick="restartGame()">重新开始</button>
+                </div>
+            </div>
+
+            <div class="thinking-panel white">
+                <div class="thinking-panel-header white">
+                    <div class="piece-dot"></div>
+                    <h3>白方</h3>
+                    <span class="thinking-status waiting" id="whiteStatus">等待中</span>
+                </div>
+                <div class="thinking-section" id="whiteThinkingSection" style="display: none;">
+                    <div class="thinking-label">🤔 中文思考：</div>
+                    <div class="thinking-content" id="whiteThinkingContent"></div>
+                </div>
+                <div class="final-move-box" id="whiteMoveBox">
+                    <div class="move-label">📍 当前落子</div>
+                    <div class="move-value" id="whiteMoveValue">-</div>
+                </div>
+                <div class="move-history-box" id="whiteHistoryBox">
+                    <div class="move-label">📝 历史落子</div>
+                    <div class="move-history" id="whiteMoveHistory">-</div>
+                </div>
+                <div class="retry-box" id="whiteRetryBox" style="display: none;">
+                    <button class="btn btn-retry" onclick="retryLastMove('white')">🔄 重新思考</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2>游戏结束</h2>
+            <div class="winner-info" id="winnerText"></div>
+            <button class="btn" onclick="restartGame()">再来一局</button>
+        </div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 15;
+        let board = [];
+        let currentPlayer = 'black';
+        let gameOver = false;
+        let gameStarted = false;
+        let isProcessing = false;
+        let moveHistory = [];
+        let winningCells = [];
+        let aiSettings = { black: true, white: true };
+        let llmSettings = {
+            black: { enabled: true, api: '', key: '', model: '' },
+            white: { enabled: true, api: '', key: '', model: '' }
+        };
+
+        const STAR_POINTS = [
+            [3, 3], [3, 7], [3, 11],
+            [7, 3], [7, 7], [7, 11],
+            [11, 3], [11, 7], [11, 11]
+        ];
+
+        const SCORES = {
+            FIVE: 10000000,
+            LIVE_FOUR: 100000,
+            RUSH_FOUR: 10000,
+            LIVE_THREE: 5000,
+            SLEEP_THREE: 1000,
+            LIVE_TWO: 500,
+            SLEEP_TWO: 100,
+            LIVE_ONE: 10
+        };
+
+        const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+        function initBoard() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            currentPlayer = 'black';
+            gameOver = false;
+            moveHistory = [];
+            winningCells = [];
+            renderBoard();
+            updateUI();
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+
+                    if (STAR_POINTS.some(([r, c]) => r === i && c === j)) {
+                        const marker = document.createElement('div');
+                        marker.className = 'star-marker';
+                        cell.appendChild(marker);
+                    }
+
+                    cell.addEventListener('click', () => handleCellClick(i, j));
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(row, col) {
+            if (gameOver || !gameStarted || isProcessing) return;
+            if (board[row][col] !== null) return;
+            if (aiSettings[currentPlayer]) return;
+
+            placePiece(row, col);
+        }
+
+        function placePiece(row, col) {
+            board[row][col] = currentPlayer;
+            moveHistory.push({ row, col, player: currentPlayer });
+
+            const cellIndex = row * BOARD_SIZE + col;
+            const cell = document.querySelectorAll('.cell')[cellIndex];
+            const piece = document.createElement('div');
+            piece.className = `piece ${currentPlayer}`;
+            cell.appendChild(piece);
+
+            updateMoveBox(currentPlayer, row, col);
+            updateMoveHistory(currentPlayer);
+
+            if (checkWin(row, col)) {
+                gameOver = true;
+                highlightWinningCells();
+                showWinner();
+                updateTurnAction('游戏结束', 'waiting');
+                return;
+            }
+
+            currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+            updateUI();
+
+            if (gameStarted && !gameOver) {
+                scheduleNextMove();
+            }
+        }
+
+        function checkWin(row, col) {
+            const directions = [
+                [[0, 1], [0, -1]], [[1, 0], [-1, 0]],
+                [[1, 1], [-1, -1]], [[1, -1], [-1, 1]]
+            ];
+            const player = board[row][col];
+
+            for (const [dir1, dir2] of directions) {
+                let count = 1;
+                const cells = [[row, col]];
+
+                for (const [dr, dc] of [dir1, dir2]) {
+                    let r = row + dr, c = col + dc;
+                    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                        cells.push([r, c]);
+                        count++;
+                        r += dr;
+                        c += dc;
+                    }
+                }
+
+                if (count >= 5) {
+                    winningCells = cells;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function highlightWinningCells() {
+            winningCells.forEach(([r, c]) => {
+                const cellIndex = r * BOARD_SIZE + c;
+                const piece = document.querySelectorAll('.cell')[cellIndex].querySelector('.piece');
+                if (piece) piece.classList.add('winning');
+            });
+        }
+
+        function showWinner() {
+            const modal = document.getElementById('modal');
+            const winnerText = document.getElementById('winnerText');
+            const winner = currentPlayer === 'black' ? '黑方' : '白方';
+            winnerText.textContent = `${winner} 获胜!`;
+            modal.classList.add('show');
+        }
+
+        function updateUI() {
+            const playerText = document.getElementById('currentPlayer');
+            const indicator = document.getElementById('playerIndicator');
+            playerText.textContent = currentPlayer === 'black' ? '黑方' : '白方';
+            indicator.className = `piece-dot ${currentPlayer}`;
+
+            const blackStatus = document.getElementById('blackStatus');
+            const whiteStatus = document.getElementById('whiteStatus');
+
+            if (!gameStarted) {
+                blackStatus.textContent = '等待中';
+                blackStatus.className = 'thinking-status waiting';
+                whiteStatus.textContent = '等待中';
+                whiteStatus.className = 'thinking-status waiting';
+                return;
+            }
+
+            if (gameOver) {
+                blackStatus.textContent = currentPlayer === 'black' ? '失败' : '获胜';
+                whiteStatus.textContent = currentPlayer === 'white' ? '失败' : '获胜';
+                return;
+            }
+
+            blackStatus.textContent = currentPlayer === 'black' ? '思考中' : '等待';
+            blackStatus.className = currentPlayer === 'black' ? 'thinking-status' : 'thinking-status waiting';
+            whiteStatus.textContent = currentPlayer === 'white' ? '思考中' : '等待';
+            whiteStatus.className = currentPlayer === 'white' ? 'thinking-status' : 'thinking-status waiting';
+        }
+
+        function updateMoveBox(player, row, col) {
+            const box = document.getElementById(player === 'black' ? 'blackMoveBox' : 'whiteMoveBox');
+            const value = document.getElementById(player === 'black' ? 'blackMoveValue' : 'whiteMoveValue');
+            const playerMoveCount = moveHistory.filter(m => m.player === player).length + 1;
+            value.textContent = `第${playerMoveCount}步: (${row}, ${col})`;
+        }
+
+        function updateTurnAction(text, type) {
+            const action = document.getElementById('turnAction');
+            action.textContent = text;
+            action.className = `turn-action ${type}`;
+        }
+
+        function toggleGame() {
+            const btn = document.getElementById('startBtn');
+
+            if (!gameStarted) {
+                gameStarted = true;
+                btn.textContent = '暂停';
+                btn.classList.add('running');
+                initBoard();
+                clearThinkingPanels();
+                scheduleNextMove();
+            } else {
+                gameStarted = false;
+                btn.textContent = '继续';
+                btn.classList.remove('running');
+                updateTurnAction('已暂停', 'waiting');
+            }
+        }
+
+        function clearThinkingPanels() {
+            document.getElementById('blackThinkingContent').textContent = '';
+            document.getElementById('whiteThinkingContent').textContent = '';
+            document.getElementById('blackMoveValue').textContent = '-';
+            document.getElementById('whiteMoveValue').textContent = '-';
+            document.getElementById('blackMoveHistory').textContent = '-';
+            document.getElementById('whiteMoveHistory').textContent = '-';
+            document.getElementById('blackThinkingSection').style.display = 'none';
+            document.getElementById('whiteThinkingSection').style.display = 'none';
+            document.getElementById('blackRetryBox').style.display = 'none';
+            document.getElementById('whiteRetryBox').style.display = 'none';
+            document.getElementById('blackThinkingContent').classList.remove('thinking');
+            document.getElementById('whiteThinkingContent').classList.remove('thinking');
+        }
+
+        function updateMoveHistory(player) {
+            const historyEl = document.getElementById(player === 'black' ? 'blackMoveHistory' : 'whiteMoveHistory');
+            const playerMoves = moveHistory.filter(m => m.player === player);
+            if (playerMoves.length === 0) {
+                historyEl.textContent = '-';
+                return;
+            }
+            historyEl.innerHTML = playerMoves.map((m, i) => 
+                `<div class="step"><span class="step-num">第${i + 1}步:</span><span class="step-coord">(${m.row}, ${m.col})</span></div>`
+            ).join('');
+        }
+
+        function retryLastMove(player) {
+            if (isProcessing) return;
+            currentPlayer = player;
+            updateUI();
+            const section = document.getElementById(player === 'black' ? 'blackThinkingSection' : 'whiteThinkingSection');
+            const content = document.getElementById(player === 'black' ? 'blackThinkingContent' : 'whiteThinkingContent');
+            section.style.display = 'flex';
+            content.classList.add('thinking');
+            content.textContent = '正在重新思考...\n';
+            runAgent();
+        }
+
+        function scheduleNextMove() {
+            if (!gameStarted || gameOver) return;
+
+            const playerName = currentPlayer === 'black' ? '黑方' : '白方';
+
+            if (aiSettings[currentPlayer]) {
+                updateTurnAction(`${playerName} 思考中...`, 'playing');
+                const section = document.getElementById(currentPlayer === 'black' ? 'blackThinkingSection' : 'whiteThinkingSection');
+                const content = document.getElementById(currentPlayer === 'black' ? 'blackThinkingContent' : 'whiteThinkingContent');
+                section.style.display = 'flex';
+                content.classList.add('thinking');
+                content.textContent = '正在分析棋局...\n';
+
+                setTimeout(() => {
+                    checkAndPlayAI();
+                }, 300);
+            } else {
+                updateTurnAction(`等待 ${playerName} 落子`, 'waiting');
+                enableBoardClick();
+            }
+        }
+
+        function enableBoardClick() {
+            document.querySelectorAll('.cell').forEach(cell => {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                if (board[row][col] === null) {
+                    cell.classList.remove('disabled');
+                } else {
+                    cell.classList.add('disabled');
+                }
+            });
+        }
+
+        function undoMove() {
+            if (gameOver || moveHistory.length === 0) return;
+
+            const lastMove = moveHistory.pop();
+            board[lastMove.row][lastMove.col] = null;
+
+            const cellIndex = lastMove.row * BOARD_SIZE + lastMove.col;
+            const cell = document.querySelectorAll('.cell')[cellIndex];
+            const piece = cell.querySelector('.piece');
+            if (piece) piece.remove();
+
+            if (moveHistory.length > 0) {
+                currentPlayer = moveHistory[moveHistory.length - 1].player === 'black' ? 'white' : 'black';
+            } else {
+                currentPlayer = 'black';
+            }
+
+            const moveBox = document.getElementById(lastMove.player === 'black' ? 'blackMoveBox' : 'whiteMoveBox');
+            moveBox.style.display = 'none';
+
+            updateUI();
+            if (gameStarted) scheduleNextMove();
+        }
+
+        function restartGame() {
+            const modal = document.getElementById('modal');
+            modal.classList.remove('show');
+
+            gameStarted = false;
+            const btn = document.getElementById('startBtn');
+            btn.textContent = '开始下棋';
+            btn.classList.remove('running');
+
+            initBoard();
+            clearThinkingPanels();
+            updateTurnAction('点击"开始下棋"', 'waiting');
+        }
+
+        function toggleAI(player) {
+            const checkbox = document.getElementById(player === 'black' ? 'aiBlack' : 'aiWhite');
+            const statusEl = document.getElementById(player === 'black' ? 'aiBlackStatus' : 'aiWhiteStatus');
+            const modeEl = document.getElementById(player === 'black' ? 'aiBlackMode' : 'aiWhiteMode');
+            const llmEnabled = document.getElementById(player === 'black' ? 'llmBlackEnabled' : 'llmWhiteEnabled');
+
+            aiSettings[player] = checkbox.checked;
+            statusEl.textContent = checkbox.checked ? 'AI' : '玩家';
+            modeEl.textContent = checkbox.checked && llmEnabled.checked ? '(LLM)' : checkbox.checked ? '(算法)' : '';
+        }
+
+        function toggleLLMMode(player) {
+            const checkbox = document.getElementById(player === 'black' ? 'llmBlackEnabled' : 'llmWhiteEnabled');
+            const modeEl = document.getElementById(player === 'black' ? 'aiBlackMode' : 'aiWhiteMode');
+            const aiEnabled = document.getElementById(player === 'black' ? 'aiBlack' : 'aiWhite');
+
+            llmSettings[player].enabled = checkbox.checked;
+
+            if (aiEnabled.checked) {
+                modeEl.textContent = checkbox.checked ? '(LLM)' : '(算法)';
+            }
+        }
+
+        function saveLLMSettings() {
+            for (const player of ['black', 'white']) {
+                const prefix = player === 'black' ? 'llmBlack' : 'llmWhite';
+                llmSettings[player] = {
+                    enabled: document.getElementById(`${prefix}Enabled`).checked,
+                    api: document.getElementById(`${prefix}Api`).value,
+                    key: document.getElementById(`${prefix}Key`).value,
+                    model: document.getElementById(`${prefix}Model`).value
+                };
+            }
+        }
+
+        function checkAndPlayAI() {
+            if (gameOver || !aiSettings[currentPlayer]) return;
+
+            saveLLMSettings();
+            isProcessing = true;
+
+            const useLLM = llmSettings[currentPlayer].enabled && llmSettings[currentPlayer].api && llmSettings[currentPlayer].key;
+
+            if (useLLM) {
+                playLLMMove();
+            } else {
+                const panelId = currentPlayer === 'black' ? 'black' : 'white';
+                const section = document.getElementById(`${panelId}ThinkingSection`);
+                const content = document.getElementById(`${panelId}ThinkingContent`);
+                section.style.display = 'flex';
+                content.classList.remove('thinking');
+                content.textContent = '使用算法辅助决策...\n';
+
+                setTimeout(() => {
+                    const move = getAIMove();
+                    if (move) {
+                        content.textContent += `推荐位置: (${move.row}, ${move.col})`;
+                        updateMoveBox(currentPlayer, move.row, move.col);
+                    }
+                    setTimeout(() => {
+                        if (move) placePiece(move.row, move.col);
+                        isProcessing = false;
+                    }, 500);
+                }, 500);
+            }
+        }
+
+        async function playLLMMove() {
+            await runAgent();
+        }
+
+        async function runAgent() {
+            const panelId = currentPlayer === 'black' ? 'black' : 'white';
+            const contentEl = document.getElementById(`${panelId}ThinkingContent`);
+            const retryBox = document.getElementById(`${panelId}RetryBox`);
+            retryBox.style.display = 'none';
+
+            const boardState = generateBoardState();
+
+            try {
+                const result = await streamLLMWithThinking(boardState, contentEl);
+
+                const move = decideFromAnalysis(result.content);
+                if (move) {
+                    isProcessing = false;
+                    placePiece(move.row, move.col);
+                } else {
+                    contentEl.textContent += '\n\n⚠️ 无法解析落子位置，使用算法辅助...\n';
+                    const fallbackMove = getAIMove();
+                    if (fallbackMove) {
+                        setTimeout(() => {
+                            updateMoveBox(currentPlayer, fallbackMove.row, fallbackMove.col);
+                            isProcessing = false;
+                            placePiece(fallbackMove.row, fallbackMove.col);
+                        }, 500);
+                    } else {
+                        isProcessing = false;
+                    }
+                }
+            } catch (error) {
+                contentEl.textContent += `\n\n❌ 调用失败: ${error.message}\n`;
+                retryBox.style.display = 'block';
+                isProcessing = false;
+                updateTurnAction('调用失败，点击重试', 'waiting');
+            }
+        }
+
+        async function streamLLMWithThinking(boardState, contentEl) {
+            const settings = llmSettings[currentPlayer];
+            const playerName = currentPlayer === 'black' ? '黑方(X)' : '白方(O)';
+
+            const prompt = `你是五子棋专家。
+
+棋盘状态（行:列，X=黑，O=白，点=空）：
+${boardState}
+
+${playerName}需要落子。
+
+请用中文思考并给出落子决策。
+
+<thinking>
+用中文分析：
+1. 当前棋局形势
+2. 关键点位
+3. 落子策略
+</thinking>
+
+最终落子坐标：[行],[列]
+
+直接给出思考内容和落子坐标。`;
+
+            let apiUrl = settings.api;
+            if (!apiUrl.endsWith('/')) apiUrl += '/';
+            if (!apiUrl.includes('/chat/completions')) apiUrl += 'v1/chat/completions';
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + settings.key
+                },
+                body: JSON.stringify({
+                    model: settings.model,
+                    messages: [{ role: 'user', content: prompt }],
+                    max_tokens: 2000,
+                    stream: true
+                })
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`API错误 (${response.status}): ${errorText}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let fullContent = '';
+            let thinkingContent = '';
+            let inThinking = false;
+            let thinkingDone = false;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        if (data === '[DONE]') continue;
+
+                        try {
+                            const json = JSON.parse(data);
+                            const delta = json.choices[0].delta.content || '';
+                            if (delta) {
+                                fullContent += delta;
+
+                                const thinkMatch = fullContent.match(/<thinking>([\s\S]*?)<\/thinking>/);
+                                if (thinkMatch) {
+                                    thinkingContent = thinkMatch[1].trim();
+                                    contentEl.textContent = '🤔 中文思考：\n' + thinkingContent;
+                                    contentEl.scrollTop = contentEl.scrollHeight;
+                                } else if (!thinkingDone) {
+                                    const thinkStart = fullContent.indexOf('<thinking>');
+                                    const thinkEnd = fullContent.indexOf('</thinking>');
+                                    if (thinkStart !== -1 && thinkEnd === -1) {
+                                        inThinking = true;
+                                        const partial = fullContent.slice(thinkStart + 11);
+                                        contentEl.textContent = '🤔 中文思考：\n' + partial + '█';
+                                    } else if (inThinking && thinkEnd !== -1) {
+                                        inThinking = false;
+                                        thinkingDone = true;
+                                        const remaining = fullContent.slice(thinkEnd + 12);
+                                        contentEl.textContent = '🤔 中文思考：\n' + thinkingContent + '\n\n📍 决策中...' + remaining;
+                                    }
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            if (!thinkingDone) {
+                const thinkMatch = fullContent.match(/<thinking>([\s\S]*?)<\/thinking>/);
+                if (thinkMatch) {
+                    thinkingContent = thinkMatch[1].trim();
+                } else {
+                    const thinkStart = fullContent.indexOf('<thinking>');
+                    if (thinkStart !== -1) {
+                        thinkingContent = fullContent.slice(thinkStart + 11).replace(/<\/thinking>.*/, '').trim();
+                    }
+                }
+                contentEl.textContent = '🤔 中文思考：\n' + (thinkingContent || fullContent);
+            }
+
+            return { content: fullContent, thinking: thinkingContent };
+        }
+
+        function decideFromAnalysis(content) {
+            if (!content) return null;
+
+            const lines = content.split('\n');
+            for (const line of lines) {
+                const match = line.match(/落子坐标[：:]\s*\[?\s*(\d{1,2})\s*[,，]\s*(\d{1,2})\s*\]?/);
+                if (match) {
+                    const row = parseInt(match[1]);
+                    const col = parseInt(match[2]);
+                    if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && board[row][col] === null) {
+                        return { row, col };
+                    }
+                }
+            }
+
+            const coordMatch = content.match(/[\[（\(]?\s*(\d{1,2})\s*[,，]\s*(\d{1,2})\s*[\]）\)]?\s*$/m);
+            if (coordMatch) {
+                const row = parseInt(coordMatch[1]);
+                const col = parseInt(coordMatch[2]);
+                if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && board[row][col] === null) {
+                    return { row, col };
+                }
+            }
+
+            const anyMatch = content.match(/(\d{1,2})\s*[,，]\s*(\d{1,2})/);
+            if (anyMatch) {
+                const row = parseInt(anyMatch[1]);
+                const col = parseInt(anyMatch[2]);
+                if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && board[row][col] === null) {
+                    return { row, col };
+                }
+            }
+
+            return null;
+        }
+
+        function generateBoardState() {
+            let state = '';
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                let row = '';
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] === 'black') row += 'X';
+                    else if (board[i][j] === 'white') row += 'O';
+                    else row += '.';
+                }
+                state += (i + ': ' + row + '\n');
+            }
+            return state;
+        }
+
+        function getAIMove() {
+            const center = Math.floor(BOARD_SIZE / 2);
+            if (moveHistory.length === 0) {
+                return { row: center, col: center };
+            }
+
+            const checked = new Set();
+            let bestMove = null;
+            let bestScore = 0;
+
+            for (let i = 0; i < BOARD_SIZE; i++) {
+                for (let j = 0; j < BOARD_SIZE; j++) {
+                    if (board[i][j] !== null) {
+                        for (let di = -1; di <= 1; di++) {
+                            for (let dj = -1; dj <= 1; dj++) {
+                                if (di === 0 && dj === 0) continue;
+                                const ni = i + di, nj = j + dj;
+                                const key = `${ni},${nj}`;
+                                if (ni >= 0 && ni < BOARD_SIZE && nj >= 0 && nj < BOARD_SIZE &&
+                                    board[ni][nj] === null && !checked.has(key)) {
+                                    checked.add(key);
+                                    const score = evaluatePosition(ni, nj, currentPlayer);
+                                    if (score > bestScore) {
+                                        bestScore = score;
+                                        bestMove = { row: ni, col: nj };
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            return bestMove;
+        }
+
+        function evaluatePosition(row, col, player) {
+            if (board[row][col] !== null) return 0;
+
+            let totalScore = 0;
+            const opponent = player === 'black' ? 'white' : 'black';
+
+            for (const [dr, dc] of DIRECTIONS) {
+                let myCount = 0, myOpen = 0, myBlocked = false;
+                let oppCount = 0, oppOpen = 0, oppBlocked = false;
+
+                for (let i = 1; i <= 4; i++) {
+                    const r = row + dr * i, c = col + dc * i;
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) { myBlocked = true; break; }
+                    if (board[r][c] === player) myCount++;
+                    else if (board[r][c] === null) { myOpen++; break; }
+                    else { myBlocked = true; break; }
+                }
+
+                for (let i = 1; i <= 4; i++) {
+                    const r = row - dr * i, c = col - dc * i;
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) { oppBlocked = true; break; }
+                    if (board[r][c] === player) myCount++;
+                    else if (board[r][c] === null) { myOpen++; break; }
+                    else { oppBlocked = true; break; }
+                }
+
+                const tempPlayer = opponent;
+                for (let i = 1; i <= 4; i++) {
+                    const r = row + dr * i, c = col + dc * i;
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) { oppBlocked = true; break; }
+                    if (board[r][c] === tempPlayer) oppCount++;
+                    else if (board[r][c] === null) { oppOpen++; break; }
+                    else { oppBlocked = true; break; }
+                }
+
+                for (let i = 1; i <= 4; i++) {
+                    const r = row - dr * i, c = col - dc * i;
+                    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) { oppBlocked = true; break; }
+                    if (board[r][c] === tempPlayer) oppCount++;
+                    else if (board[r][c] === null) { oppOpen++; break; }
+                    else { oppBlocked = true; break; }
+                }
+
+                if (myCount >= 4) totalScore += myOpen > 0 ? SCORES.FIVE : SCORES.RUSH_FOUR;
+                else if (myCount === 3) totalScore += myOpen >= 2 ? SCORES.LIVE_FOUR : myOpen >= 1 ? SCORES.RUSH_FOUR : SCORES.SLEEP_THREE;
+                else if (myCount === 2) totalScore += myOpen >= 2 ? SCORES.LIVE_THREE : myOpen >= 1 ? SCORES.SLEEP_THREE : SCORES.SLEEP_TWO;
+                else if (myCount === 1) totalScore += myOpen >= 2 ? SCORES.LIVE_TWO : myOpen >= 1 ? SCORES.SLEEP_TWO : SCORES.LIVE_ONE;
+
+                if (oppCount >= 4) totalScore += oppOpen > 0 ? SCORES.FIVE * 1.1 : SCORES.RUSH_FOUR * 1.05;
+                else if (oppCount === 3) totalScore += oppOpen >= 2 ? SCORES.LIVE_FOUR * 1.05 : oppOpen >= 1 ? SCORES.RUSH_FOUR : SCORES.SLEEP_THREE * 0.9;
+                else if (oppCount === 2) totalScore += oppOpen >= 2 ? SCORES.LIVE_THREE : oppOpen >= 1 ? SCORES.SLEEP_THREE : SCORES.SLEEP_TWO * 0.8;
+            }
+
+            return totalScore;
+        }
+
+        initBoard();
+    </script>
+</body>
+</html>
